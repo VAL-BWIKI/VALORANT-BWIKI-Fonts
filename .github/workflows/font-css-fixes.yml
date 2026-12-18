@@ -1,0 +1,41 @@
+name: Fix font CSS descriptors
+on:
+  push:
+    branches: [fix/font-css-descriptors]
+    paths: ['.github/workflows/font-css-fixes.yml']
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/font-css-descriptors
+      - name: Patch result.css descriptors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          fixes = [
+              ("SpikeSans/result.css", "font-weight:400 700;", "font-weight:400 700;font-stretch:100% 200%;", 6),
+              ("Smiley Sans Oblique/result.css", "font-style:normal;", "font-style:italic;", 69),
+              ("Foundry Gridnik/result.css", "font-weight:400;", "font-weight:800;", 8),
+              ("ABC Schengen Zone Ultra/result.css", "font-weight:400;", "font-weight:1000;", 7),
+              ("HYLingXinSquare75W/result.css", "font-weight:400;", "font-weight:600;", 44),
+              ("English 111 Presto Regular/result.css", "font-weight:400;", "font-weight:500;", 7),
+          ]
+          for path, old, new, expected in fixes:
+              p = Path(path)
+              s = p.read_text(encoding="utf-8")
+              n = s.count(old)
+              assert n == expected, f"{path}: expected {expected} occurrences of {old!r}, found {n}"
+              p.write_text(s.replace(old, new), encoding="utf-8", newline="\n")
+              print(f"patched {path}: {n} replacements")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "SpikeSans/result.css" "Smiley Sans Oblique/result.css" "Foundry Gridnik/result.css" "ABC Schengen Zone Ultra/result.css" "HYLingXinSquare75W/result.css" "English 111 Presto Regular/result.css"
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -m "fix(fonts): declare SpikeSans width axis and align CSS descriptors with font metadata"
+          git push origin HEAD:fix/font-css-descriptors
