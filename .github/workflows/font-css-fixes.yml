@@ -18,7 +18,6 @@ jobs:
           from pathlib import Path
 
           fixes = [
-              ("SpikeSans/result.css", "font-weight:400 700;", "font-weight:400 700;font-stretch:100% 200%;", 6),
               ("Smiley Sans Oblique/result.css", "font-style:normal;", "font-style:italic;", 69),
               ("Foundry Gridnik/result.css", "font-weight:400;", "font-weight:800;", 8),
               ("ABC Schengen Zone Ultra/result.css", "font-weight:400;", "font-weight:1000;", 7),
@@ -28,14 +27,27 @@ jobs:
           for path, old, new, expected in fixes:
               p = Path(path)
               s = p.read_text(encoding="utf-8")
-              n = s.count(old)
-              assert n == expected, f"{path}: expected {expected} occurrences of {old!r}, found {n}"
+              old_n, new_n = s.count(old), s.count(new)
+              if old_n == 0 and new_n == expected:
+                  print(f"already patched {path}")
+                  continue
+              assert old_n == expected and new_n == 0, f"{path}: unexpected state old={old_n} new={new_n}"
               p.write_text(s.replace(old, new), encoding="utf-8", newline="\n")
-              print(f"patched {path}: {n} replacements")
+              print(f"patched {path}: {old_n} replacements")
+
+          sp = Path("SpikeSans/result.css")
+          s = sp.read_text(encoding="utf-8")
+          dup = "font-stretch:100% 200%;font-stretch:100% 200%;"
+          n = s.count(dup)
+          assert n == 6, f"SpikeSans: expected 6 duplicated descriptors, found {n}"
+          s = s.replace(dup, "font-stretch:100% 200%;")
+          assert s.count("font-stretch:100% 200%;") == 6
+          sp.write_text(s, encoding="utf-8", newline="\n")
+          print("cleaned SpikeSans duplicate font-stretch: 6 replacements")
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "SpikeSans/result.css" "Smiley Sans Oblique/result.css" "Foundry Gridnik/result.css" "ABC Schengen Zone Ultra/result.css" "HYLingXinSquare75W/result.css" "English 111 Presto Regular/result.css"
+          git add -A
           git diff --cached --quiet && { echo "no changes"; exit 0; }
-          git commit -m "fix(fonts): declare SpikeSans width axis and align CSS descriptors with font metadata"
+          git commit -m "fix(fonts): clean duplicate font-stretch descriptor in SpikeSans"
           git push origin HEAD:fix/font-css-descriptors
